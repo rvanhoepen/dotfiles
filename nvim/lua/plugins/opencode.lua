@@ -1,6 +1,9 @@
 local opencode_cmd = "opencode"
 
 local terminal_opts = {
+  env = {
+    OPENCODE_CLI_CONFIG_CONTENT = '{"mouse":false}',
+  },
   win = {
     position = "right",
     enter = false,
@@ -56,6 +59,27 @@ return {
       }
 
       vim.o.autoread = true
+
+      local selection_group = vim.api.nvim_create_augroup("OpenCodeTerminalSelection", { clear = true })
+      vim.api.nvim_create_autocmd("TermOpen", {
+        group = selection_group,
+        pattern = "*opencode*",
+        callback = function(event)
+          vim.keymap.set({ "n", "x", "t" }, "<LeftRelease>", function()
+            vim.schedule(function()
+              local mode = vim.fn.mode()
+              if mode == "v" or mode == "V" or mode == "\22" then
+                vim.cmd('normal! "+y')
+              end
+            end)
+            return "<LeftRelease>"
+          end, {
+            buffer = event.buf,
+            expr = true,
+            silent = true,
+          })
+        end,
+      })
 
       vim.keymap.set("n", "+", "<C-a>", {
         desc = "Increment under cursor",
