@@ -1,9 +1,6 @@
 local opencode_cmd = "opencode"
 
 local terminal_opts = {
-  env = {
-    OPENCODE_CLI_CONFIG_CONTENT = '{"mouse":false}',
-  },
   win = {
     position = "right",
     enter = false,
@@ -59,50 +56,6 @@ return {
       }
 
       vim.o.autoread = true
-
-      local selection_group = vim.api.nvim_create_augroup("OpenCodeTerminalSelection", { clear = true })
-      vim.api.nvim_create_autocmd("TermOpen", {
-        group = selection_group,
-        pattern = "*opencode*",
-        callback = function(event)
-          local function send_to_opencode(keys)
-            local job_id = vim.b[event.buf].terminal_job_id
-            if job_id then
-              vim.api.nvim_chan_send(job_id, keys)
-            end
-          end
-
-          vim.keymap.set({ "n", "x", "t" }, "<LeftRelease>", function()
-            vim.schedule(function()
-              local mode = vim.fn.mode()
-              if mode == "v" or mode == "V" or mode == "\22" then
-                vim.cmd('normal! "+y')
-              end
-            end)
-            return "<LeftRelease>"
-          end, {
-            buffer = event.buf,
-            expr = true,
-            silent = true,
-          })
-
-          vim.keymap.set({ "n", "t" }, "<ScrollWheelUp>", function()
-            send_to_opencode("\27\25")
-          end, {
-            buffer = event.buf,
-            silent = true,
-            desc = "Scroll OpenCode up",
-          })
-
-          vim.keymap.set({ "n", "t" }, "<ScrollWheelDown>", function()
-            send_to_opencode("\27\5")
-          end, {
-            buffer = event.buf,
-            silent = true,
-            desc = "Scroll OpenCode down",
-          })
-        end,
-      })
 
       vim.keymap.set("n", "+", "<C-a>", {
         desc = "Increment under cursor",
