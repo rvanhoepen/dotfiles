@@ -78,6 +78,22 @@ return {
             expr = true,
             silent = true,
           })
+
+          vim.keymap.set({ "n", "t" }, "<ScrollWheelUp>", function()
+            require("opencode").command("session.line.up")
+          end, {
+            buffer = event.buf,
+            silent = true,
+            desc = "Scroll OpenCode up",
+          })
+
+          vim.keymap.set({ "n", "t" }, "<ScrollWheelDown>", function()
+            require("opencode").command("session.line.down")
+          end, {
+            buffer = event.buf,
+            silent = true,
+            desc = "Scroll OpenCode down",
+          })
         end,
       })
 
