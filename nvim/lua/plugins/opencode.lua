@@ -65,6 +65,13 @@ return {
         group = selection_group,
         pattern = "*opencode*",
         callback = function(event)
+          local function send_to_opencode(keys)
+            local job_id = vim.b[event.buf].terminal_job_id
+            if job_id then
+              vim.api.nvim_chan_send(job_id, keys)
+            end
+          end
+
           vim.keymap.set({ "n", "x", "t" }, "<LeftRelease>", function()
             vim.schedule(function()
               local mode = vim.fn.mode()
@@ -80,7 +87,7 @@ return {
           })
 
           vim.keymap.set({ "n", "t" }, "<ScrollWheelUp>", function()
-            require("opencode").command("session.line.up")
+            send_to_opencode("\27\25")
           end, {
             buffer = event.buf,
             silent = true,
@@ -88,7 +95,7 @@ return {
           })
 
           vim.keymap.set({ "n", "t" }, "<ScrollWheelDown>", function()
-            require("opencode").command("session.line.down")
+            send_to_opencode("\27\5")
           end, {
             buffer = event.buf,
             silent = true,
