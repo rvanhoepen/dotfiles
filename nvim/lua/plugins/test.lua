@@ -1,5 +1,8 @@
 local related_tests = require("util.related_tests")
 
+local java_build_files =
+  { "pom.xml", "mvnw", "settings.gradle", "settings.gradle.kts", "build.gradle", "build.gradle.kts", "gradlew" }
+
 local function test_cwd(file)
   if file:match("%.exs?$") then
     return vim.fs.root(file, "mix.exs")
@@ -115,6 +118,7 @@ return {
       "V13Axel/neotest-pest",
       "jfpedroza/neotest-elixir",
       "fredrikaverpil/neotest-golang",
+      "rcasia/neotest-java",
     },
     opts = function()
       local vitest = require("neotest-vitest")({
@@ -125,10 +129,26 @@ return {
 
       vitest.is_test_file = related_tests.is_vitest_file
 
+      local java = require("neotest-java")({})
+      local java_root = java.root
+      local is_java_test = java.is_test_file
+      java.root = function(dir)
+        local root = java_root(dir)
+        if root and vim.fs.root(root, java_build_files) == root then
+          return root
+        end
+      end
+      java.is_test_file = function(file)
+        return vim.endswith(file, ".java") and is_java_test(file)
+      end
+
+      local root = java.root(vim.uv.cwd())
       return {
         discovery = {
           enabled = false,
         },
+        -- Discover unopened tests for the Java suite and related-test mappings.
+        projects = root and { [root] = { discovery = { enabled = true } } } or nil,
         output = {
           open_on_run = false,
         },
@@ -154,6 +174,7 @@ return {
             mix_task = "test",
           }),
           require("neotest-golang")({}),
+          java,
           vitest,
         },
       }
@@ -173,7 +194,9 @@ return {
         "<leader>tT",
         function()
           local neotest = require("neotest")
-          neotest.run.run(vim.uv.cwd())
+          local cwd = vim.uv.cwd()
+          local root = vim.bo.filetype == "java" and require("neotest-java").root(cwd)
+          neotest.run.run(root or cwd)
           neotest.output_panel.open()
         end,
         desc = "Run All Test Files (Neotest)",
@@ -199,6 +222,13 @@ return {
       },
       { "<leader>tR", run_test_file_or_related, desc = "Run Related Test" },
       { "<leader>tG", related_tests.edit, desc = "Go to Related Test" },
+      { "<leader>tB", related_tests.edit_java_source, ft = "java", desc = "Go to Related Java Source" },
     },
+  },
+  {
+    "mfussenegger/nvim-jdtls",
+    optional = true,
+    -- Keep LazyVim's Java buffer mappings from shadowing the Neotest mappings.
+    opts = { test = false },
   },
 }

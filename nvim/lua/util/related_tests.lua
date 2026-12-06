@@ -1,4 +1,5 @@
 local M = {}
+local java_test_path = "^(.-)/src/test/java/(.+)Tests?%.java$"
 
 local function normalize_path(file_path)
   return file_path:gsub("\\", "/")
@@ -28,6 +29,7 @@ local function is_test_file(file_path)
     or path:match("_test%.exs$") ~= nil
     or path:match("/tests/.+Test%.php$") ~= nil
     or path:match("_test%.go$") ~= nil
+    or path:match(java_test_path) ~= nil
 end
 
 local function file_exists(file_path)
@@ -177,6 +179,12 @@ local function candidates(source_file)
   vim.list_extend(paths, pest_candidates(source_file))
   vim.list_extend(paths, go_candidates(source_file))
 
+  local java_root, java_class = normalize_path(source_file):match("^(.-)/src/main/java/(.+)%.java$")
+  if java_root then
+    table.insert(paths, string.format("%s/src/test/java/%sTest.java", java_root, java_class))
+    table.insert(paths, string.format("%s/src/test/java/%sTests.java", java_root, java_class))
+  end
+
   return paths
 end
 
@@ -297,6 +305,18 @@ function M.edit()
     write_test_template(choice, file)
     vim.cmd.edit(vim.fn.fnameescape(choice))
   end)
+end
+
+function M.edit_java_source()
+  local root, class = normalize_path(vim.fn.expand("%:p")):match(java_test_path)
+  local source = root and string.format("%s/src/main/java/%s.java", root, class)
+
+  if not source or not file_exists(source) then
+    vim.notify("No related Java source file found", vim.log.levels.WARN)
+    return
+  end
+
+  vim.cmd.edit(vim.fn.fnameescape(source))
 end
 
 return M
