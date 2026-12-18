@@ -1,0 +1,23 @@
+# Guards for this public dotfiles repo. Enable once per clone:  pre-commit install
+# gitleaks runs at a pinned version through mise (the workstation repo installs
+# both). Only non-modifying checks: hooks never rewrite your files.
+---
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # v6.0.0
+    hooks:
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-added-large-files
+      - id: detect-private-key
+
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: gitleaks (staged changes)
+        # Same version as the workstation repo's pin (aqua:gitleaks/gitleaks).
+        entry: env MISE_EXEC_AUTO_INSTALL=false mise exec aqua:gitleaks/gitleaks@8.30.1 -- gitleaks git --pre-commit --redact --staged --verbose
+        language: system
+        pass_filenames: false

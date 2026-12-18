@@ -1,0 +1,80 @@
+---
+# gitleaks over the full history, plus syntax checks of the config files.
+# No third-party actions beyond checkout; gitleaks is a pinned release verified
+# against a SHA-256 pinned here (cross-checked against an aqua-verified install).
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name == 'pull_request'
+    && format('pr-{0}', github.event.pull_request.number)
+    || format('{0}-{1}', github.event_name, github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gitleaks:
+    name: gitleaks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  # linux_x64 tarball
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0  # scan the full history
+          persist-credentials: false
+
+      - name: Install gitleaks (pinned, checksum-verified)
+        run: |
+          d="$(mktemp -d)"
+          curl -fsSL -o "$d/gl.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $d/gl.tar.gz" | sha256sum -c --strict -
+          tar -xzf "$d/gl.tar.gz" -C "$d" gitleaks
+          echo "$d" >> "$GITHUB_PATH"
+
+      - name: gitleaks (full history, redacted)
+        run: gitleaks git --redact --verbose .
+
+  syntax:
+    name: syntax
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: TOML, JSON and YAML parse
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq python3-yaml
+          git ls-files -z -- '*.toml' '*.json' '*.yml' '*.yaml' | /usr/bin/python3 -c '
+          import json, sys, tomllib, yaml
+          bad = 0
+          for f in sys.stdin.read().split("\0"):
+              if not f:
+                  continue
+              try:
+                  with open(f, "rb") as fh:
+                      data = fh.read()
+                  if f.endswith(".toml"):
+                      tomllib.loads(data.decode())
+                  elif f.endswith(".json"):
+                      json.loads(data)
+                  else:
+                      list(yaml.safe_load_all(data))
+                  print("ok  ", f)
+              except Exception as e:
+                  bad += 1
+                  print("FAIL", f, e)
+          sys.exit(1 if bad else 0)'

@@ -1,0 +1,33 @@
+# --- Secrets: never commit (this repo is PUBLIC) ---------------------------------
+# Secrets belong in the private workstation-private repo (sops-encrypted), never here.
+.env
+.env.*
+*.env
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.ppk
+id_rsa*
+id_dsa*
+id_ecdsa*
+id_ed25519*
+!*.pub
+.netrc
+.npmrc
+.pypirc
+*.kdbx
+credentials.json
+*credentials*.json
+*.secret
+*.secrets
+keys.txt
+*.agekey
+*.decrypted.*
+*.plain.yaml
+
+# --- Noise -----------------------------------------------------------------------
+.DS_Store
+*.swp
+*~
